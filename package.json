@@ -1,0 +1,45 @@
+{
+  "name": "@blcklab/create-principia",
+  "version": "0.18.0",
+  "description": "Zero-dependency initializer for Principia documentation and convention-based modular playgrounds.",
+  "type": "module",
+  "bin": {
+    "create-principia": "./bin/create-principia.mjs"
+  },
+  "files": [
+    "bin",
+    "template",
+    "examples",
+    "README.md",
+    "PUBLISHING.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node ./test.mjs",
+    "pack:check": "npm pack --dry-run",
+    "check": "npm test && npm run pack:check"
+  },
+  "keywords": [
+    "principia",
+    "documentation",
+    "markdown",
+    "github",
+    "playground",
+    "initializer"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/blcklab/create-principia.git"
+  },
+  "bugs": {
+    "url": "https://github.com/blcklab/create-principia/issues"
+  },
+  "homepage": "https://github.com/blcklab/create-principia#readme",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20.11.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

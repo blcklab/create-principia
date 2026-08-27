@@ -1,0 +1,62 @@
+{
+  "$schema": "https://raw.githubusercontent.com/blcklab/principia/main/public/schemas/v0.22/principia.schema.json",
+  "title": "My Project",
+  "description": "Complete Principia configuration example.",
+  "source": {
+    "owner": "acme",
+    "repo": "public-documentation"
+  },
+  "project": {
+    "label": "acme/my-project",
+    "url": "https://github.com/acme/my-project"
+  },
+  "projectFiles": {
+    "enabled": true,
+    "root": "projects/my-project"
+  },
+  "playground": {
+    "enabled": true,
+    "manifest": "projects/my-project/.principia/playground.json"
+  },
+  "ref": "main",
+  "content": {
+    "root": "projects/my-project/docs"
+  },
+  "logo": "/projects/my-project/assets/logo.png",
+  "favicon": "/projects/my-project/assets/favicon.png",
+  "entry": "index.md",
+  "editLink": true,
+  "versions": [
+    {
+      "label": "Current",
+      "ref": "main",
+      "default": true
+    },
+    {
+      "label": "1.0.0",
+      "ref": "v1.0.0"
+    }
+  ],
+  "pages": [
+    {
+      "title": "Introduction",
+      "path": "index.md"
+    },
+    {
+      "title": "Guide",
+      "children": [
+        {
+          "title": "Installation",
+          "path": "guide/installation.md"
+        },
+        {
+          "title": "Configuration",
+          "path": "guide/configuration.md"
+        }
+      ]
+    }
+  ],
+  "appearance": {
+    "theme": "principia"
+  }
+}

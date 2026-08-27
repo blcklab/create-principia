@@ -1,0 +1,26 @@
+{
+  "$schema": "https://raw.githubusercontent.com/blcklab/principia/main/public/schemas/v0.22/principia.schema.json",
+  "title": "My Project",
+  "content": {
+    "roots": [
+      {
+        "path": "docs",
+        "label": "Documentation",
+        "route": ""
+      },
+      {
+        "path": "notes",
+        "label": "Notes",
+        "route": "notes"
+      },
+      {
+        "path": "changelog",
+        "label": "Changelog",
+        "route": "changelog"
+      }
+    ]
+  },
+  "appearance": {
+    "theme": "principia"
+  }
+}
