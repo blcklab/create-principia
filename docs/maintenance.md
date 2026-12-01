@@ -1,39 +1,46 @@
-# Maintain a Principia repository
+# Maintain your project
 
-Use `npm create @blcklab/principia@latest -- .` from your repository. Existing configuration and Markdown are preserved unless you explicitly request replacement. The CLI is dependency-free and does not publish or deploy your files.
+You can run Create Principia again as your documentation grows. The CLI keeps existing configuration and example files by default. Review changes in Git before committing them.
 
-## Choose the manifest
+## Add or update examples
 
-Maintenance commands use `--manifest` when explicitly provided, otherwise the path in the existing Principia (or legacy Scriptoria) configuration. If neither is available, the CLI uses `.principia/playground.json`, falling back to the existing `.scriptoria/playground.json` when appropriate. Existing legacy config filenames remain in place; there is no automatic migration or rename.
-
-Running `--playground module` (or another adapter) again preserves an existing manifest and its example files. Use `--add-example` or `--add-import` to extend it. `--force` intentionally replaces generated configuration and files; review or commit your changes first. An explicit manifest path that conflicts with an existing config is rejected during non-force initialization.
-
-## Add an example
-
-```sh
+```bash
 npm create @blcklab/principia@latest -- . --add-example charts --example-label "Charts"
 ```
 
-Custom `--examples-root` locations are registered using an explicit example directory when necessary. Repeating the command preserves an existing label unless you supply a new one. Existing explicit-source examples should be edited directly. Changing the output mode of an existing runner requires `--force` or a direct edit.
+This adds files for the existing adapter. A repeated command keeps the current label unless you provide another one. Edit explicit-source examples directly. To change an existing runner's output mode, edit it directly or use `--force` deliberately.
 
-## Synchronize a version
+## Keep package versions in sync
 
-```sh
+Playgrounds use the exact local package version by default. After updating `package.json`, run:
+
+```bash
 npm create @blcklab/principia@latest -- . --sync-package-version
 ```
 
-Only plugins matching the local package name (or `--package`) are updated. Use `--plugin-id` to select a different package deliberately. A single plugin is selected automatically only when no package name is available. Existing runtime imports are not changed by this operation.
+Only plugin assets matching the local package name (or `--package`) are updated. Extra runtime imports are left alone. If no package name is available, a single plugin can be selected automatically. To update a particular plugin, use `--plugin-id`.
 
-## Custom documentation entry
+If you prefer the moving npm `latest` tag, pass `--package-version latest` explicitly. Version ranges are not supported.
 
-```sh
-npm create @blcklab/principia@latest -- . --root docs --entry guide/start.md
-```
+Commit the package version and manifest together before tagging the release. Ensure the matching npm version has been published; otherwise the example cannot load it.
 
-The initial file is created at `docs/guide/start.md`. Paths starting with `/` refer to the repository root. Existing configuration, `--config-only`, and external source initialization do not create starter Markdown.
+## Existing configurations and custom manifests
 
-The generator accepts the host's supported Markdown extensions (`.md`, `.markdown`, `.mdown`, `.mkdn`, `.mkd`). Paths with parent traversal or invalid portable filename characters are rejected. Run the CLI in a trusted repository; this is not a sandbox or a multi-file transaction.
+Maintenance commands use `--manifest` if provided, then the existing config's manifest path, then the default `.principia/playground.json` (or a recognized legacy manifest).
 
-## Schema references
+Rerunning initialization preserves the existing manifest. Use `--add-example` or `--add-import` to extend it. A conflicting explicit manifest path is rejected during non-force initialization. Legacy configuration filenames are recognized and are not automatically renamed.
 
-New files reference versioned local schema copies by default. Existing files keep their current schema references. See the [schema guide](../README.md#configuration-schemas) for manual migration and hosted overrides. The initializer never replaces a differing local schema, even with `--force`.
+Malformed JSON stops the command rather than being silently replaced. Generated JSON is written using atomic file replacement, but the CLI is not a multi-file transaction. Run it only in a trusted repository.
+
+Use `--force` only when you intend to replace generated files. It does not automatically recreate starter Markdown when an existing configuration is detected, and conflicting local schema files are never overwritten.
+
+## Update older schema references
+
+Copy the matching schema files from the installed package's `schemas/v0.22/` into `.principia/schemas/v0.22/`. Edit only the `$schema` values:
+
+- In `principia.config.json`: `./.principia/schemas/v0.22/principia.schema.json`
+- In `.principia/playground.json`: `./schemas/v0.22/playground.schema.json`
+
+Adjust the relative path for a custom manifest location. Do not replace a different schema file without checking it. Existing references do not have to be migrated for runtime validation to work.
+
+See [Configuration](configuration.md) for hosted schema overrides.

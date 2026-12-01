@@ -1,7 +1,7 @@
 # My Project
 
-Welcome to the documentation.
+Start here for an overview of the project.
 
 ## Getting started
 
-Use the navigation to explore the project.
+Use the navigation to find setup instructions, configuration options and examples.
