@@ -1,6 +1,6 @@
 {
   "name": "@blcklab/create-principia",
-  "version": "0.18.0",
+  "version": "0.19.0-rc.2",
   "description": "Zero-dependency initializer for Principia documentation and convention-based modular playgrounds.",
   "type": "module",
   "bin": {
@@ -9,13 +9,16 @@
   "files": [
     "bin",
     "template",
+    "schemas",
     "examples",
+    "docs",
     "README.md",
     "PUBLISHING.md",
-    "LICENSE"
+    "LICENSE",
+    "CHANGELOG.md"
   ],
   "scripts": {
-    "test": "node ./test.mjs",
+    "test": "node ./test.mjs && node ./test-m2.mjs && node ./test-m81.mjs",
     "pack:check": "npm pack --dry-run",
     "check": "npm test && npm run pack:check"
   },

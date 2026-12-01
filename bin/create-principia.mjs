@@ -7,7 +7,8 @@ import { fileURLToPath } from 'node:url'
 
 const packageRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const templateRoot = join(packageRoot, 'template')
-const DEFAULT_SCHEMA_BASE = 'https://raw.githubusercontent.com/blcklab/principia/main/public/schemas/v0.22'
+const SCHEMA_VERSION = 'v0.22'
+const LOCAL_SCHEMA_BASE = `.principia/schemas/${SCHEMA_VERSION}`
 const DEFAULT_MANIFEST_PATH = '.principia/playground.json'
 const LEGACY_MANIFEST_PATH = '.scriptoria/playground.json'
 const PRIMARY_CONFIG_NAME = 'principia.config.json'
@@ -66,7 +67,7 @@ Documentation:
   --no-edit-link                 Hide the Edit link
   --project-files-root <dir>     README/community-file root override
   --no-project-files             Hide repository project-file tabs
-  --schema-base <url>            Schema base URL (default: Principia v0.22 schemas)
+  --schema-base <url>            Hosted schema base URL (default: bundled local v0.22 schemas)
 
 Playground:
   --playground <none|auto|css|module|dom> Generate a modular playground
@@ -134,7 +135,7 @@ function parseArguments(args) {
     editLink: true,
     projectFilesRoot: undefined,
     projectFilesEnabled: true,
-    schemaBase: DEFAULT_SCHEMA_BASE,
+    schemaBase: undefined,
     playground: 'none',
     packageName: undefined,
     packageVersion: undefined,
@@ -142,6 +143,7 @@ function parseArguments(args) {
     pluginId: undefined,
     pluginLabel: undefined,
     manifest: DEFAULT_MANIFEST_PATH,
+    manifestExplicit: false,
     examplesRoot: undefined,
     moduleMode: 'editor',
     moduleEditable: true,
@@ -213,7 +215,7 @@ function parseArguments(args) {
       if (argument === '--asset-path') options.assetPath = value
       if (argument === '--plugin-id') options.pluginId = value
       if (argument === '--plugin-label') options.pluginLabel = value
-      if (argument === '--manifest') options.manifest = value
+      if (argument === '--manifest') { options.manifest = value; options.manifestExplicit = true }
       if (argument === '--examples-root') options.examplesRoot = value
       if (argument === '--module-mode') options.moduleMode = value
       if (argument === '--output') { options.output = value; options.outputExplicit = true }
@@ -254,6 +256,15 @@ function parseArguments(args) {
   if (!['module', 'auto'].includes(options.playground) && (options.moduleMode !== 'editor' || !options.moduleEditable)) {
     throw new Error('--module-mode and --read-only-code require --playground module.')
   }
+  if ([options.addExample, options.addImport, options.syncPackageVersion].filter(Boolean).length > 1) {
+    throw new Error('Choose only one maintenance command: --add-example, --add-import, or --sync-package-version.')
+  }
+  if (options.addImport && (options.playground !== 'none' || !options.importPackage || !options.importVersion || !options.importPath)) {
+    throw new Error('--add-import requires --import-package, --import-version, and --import-path, without --playground.')
+  }
+  if (!options.addImport && (options.importPackage || options.importVersion || options.importPath)) {
+    throw new Error('Runtime import options require --add-import.')
+  }
   if (options.addExample && options.playground !== 'none') {
     throw new Error('--add-example cannot be combined with --playground.')
   }
@@ -278,12 +289,14 @@ function parseArguments(args) {
 function normalizePath(value, label) {
   const normalized = value.trim().replace(/\\/g, '/').replace(/^\/+|\/+$/g, '')
   if (!normalized || normalized === '.') return '.'
-  if (normalized.split('/').includes('..')) throw new Error(`${label} must stay inside the repository.`)
-  return normalized
+  if (/[\x00-\x1f<>:"|?*]/.test(normalized) || normalized.split('/').includes('..')) throw new Error(`${label} must stay inside the repository.`)
+  return normalized.split('/').filter(part => part && part !== '.').join('/') || '.'
 }
 
 function normalizeAssetPath(value) {
-  return value.trim().replace(/\\/g, '/').replace(/^\.\//, '').replace(/^\/+/, '')
+  const path = normalizePath(value, 'Published asset path')
+  if (path === '.' || path.includes('#')) throw new Error('Published asset path must name a file inside the npm package.')
+  return path
 }
 
 function normalizeThemeId(value) {
@@ -331,6 +344,41 @@ function normalizeSchemaBase(value) {
 
   url.pathname = url.pathname.replace(/\/+$/g, '')
   return url.toString().replace(/\/+$/g, '')
+}
+
+// A relative editor reference is resolved from the JSON file, not the working directory.
+function schemaReference(configFile, file, hostedBase) {
+  if (hostedBase !== undefined) return `${hostedBase}/${file}`
+  const relative = posix.relative(posix.dirname(configFile), `${LOCAL_SCHEMA_BASE}/${file}`)
+  return relative.startsWith('../') ? relative : `./${relative}`
+}
+
+async function prepareLocalSchemas(target, files, generatedManifest) {
+  const planned = []
+  for (const file of files) {
+    const relative = `${LOCAL_SCHEMA_BASE}/${file}`
+    // Use case-insensitive comparisons for portability to Windows.
+    const schemaPath = relative.toLowerCase()
+    const manifestPath = generatedManifest?.toLowerCase()
+    if (manifestPath && (manifestPath === schemaPath || manifestPath.startsWith(`${schemaPath}/`) || schemaPath.startsWith(`${manifestPath}/`))) {
+      throw new Error('Playground manifest conflicts with a bundled schema path. Choose another manifest path.')
+    }
+    const path = join(target, relative)
+    const contents = await readFile(join(packageRoot, 'schemas', SCHEMA_VERSION, file), 'utf8')
+    // Never replace user-owned schema files, even under --force. Compare parsed
+    // documents to tolerate editor formatting and Git line-ending conversion.
+    let existing
+    try { existing = await readFile(path, 'utf8') }
+    catch (error) { if (error?.code !== 'ENOENT') throw error }
+    if (existing !== undefined) {
+      let matches = false
+      try { matches = JSON.stringify(JSON.parse(existing)) === JSON.stringify(JSON.parse(contents)) } catch {}
+      if (!matches) throw new Error(`Existing schema differs: ${relative}. Move it aside or use --schema-base; it will not be overwritten.`)
+      continue
+    }
+    planned.push([path, contents])
+  }
+  return planned
 }
 
 function humanize(value) {
@@ -669,15 +717,30 @@ function resolveConfigPath(target) {
   return existsSync(legacy) ? legacy : primary
 }
 
-function resolveManifestPathForTarget(options, target) {
+async function resolveManifestPathForTarget(options, target, initializing = false) {
   const requested = normalizePath(options.manifest, 'Playground manifest')
-  if (requested !== DEFAULT_MANIFEST_PATH) return requested
-
+  if (requested === '.') throw new Error('Playground manifest must name a file.')
+  const configPath = resolveConfigPath(target)
+  let configured
+  if (existsSync(configPath) && !(initializing && options.force)) {
+    let config
+    try { config = JSON.parse(await readFile(configPath, 'utf8')) }
+    catch { throw new Error(`Existing ${basename(configPath)} is invalid JSON. Fix it or use --force to replace it.`) }
+    if (!config || typeof config !== 'object' || Array.isArray(config)) throw new Error('Existing configuration must be an object.')
+    if (config.playground?.manifest !== undefined) {
+      if (typeof config.playground.manifest !== 'string' || !config.playground.manifest.trim()) throw new Error('Configured Playground manifest must be a path.')
+      configured = normalizePath(config.playground.manifest, 'Configured Playground manifest')
+      if (configured === '.') throw new Error('Configured Playground manifest must name a file.')
+    }
+  }
+  if (options.manifestExplicit) {
+    if (initializing && configured && requested !== configured) throw new Error('Existing configuration points to another Playground manifest. Use its path or --force.')
+    return requested
+  }
+  if (configured) return configured
   const modern = join(target, DEFAULT_MANIFEST_PATH)
   const legacy = join(target, LEGACY_MANIFEST_PATH)
-  return !existsSync(modern) && existsSync(legacy)
-    ? LEGACY_MANIFEST_PATH
-    : DEFAULT_MANIFEST_PATH
+  return !existsSync(modern) && existsSync(legacy) ? LEGACY_MANIFEST_PATH : DEFAULT_MANIFEST_PATH
 }
 
 async function writeRootConfig(
@@ -710,8 +773,9 @@ async function writeRootConfig(
 
   let changed = false
 
-  if (manifest && !existing.playground) {
-    existing.playground = { manifest }
+  if (manifest && !existing.playground?.manifest) {
+    if (existing.playground !== undefined && (!existing.playground || typeof existing.playground !== 'object' || Array.isArray(existing.playground))) throw new Error('Existing playground must be an object.')
+    existing.playground = { ...existing.playground, manifest }
     changed = true
   }
 
@@ -750,7 +814,7 @@ function normalizeExampleId(value) {
 }
 
 async function addExampleToPlayground(options, target) {
-  const manifestPath = resolveManifestPathForTarget(options, target)
+  const manifestPath = await resolveManifestPathForTarget(options, target)
   const fullManifestPath = join(target, manifestPath)
 
   if (!existsSync(fullManifestPath)) {
@@ -791,7 +855,14 @@ async function addExampleToPlayground(options, target) {
     options.examplesRoot?.trim() || plugin.examplesRoot || `.principia/playground/${plugin.id}/examples`,
     'Examples root',
   )
-  const exampleDirectory = posix.join(examplesRoot, exampleId)
+  const examples = Array.isArray(plugin.examples) ? plugin.examples : []
+  const existing = examples.find((candidate) => candidate?.id === exampleId)
+  if (existing && (existing.source || existing.runner || existing.html !== undefined || existing.css !== undefined)) {
+    throw new Error('Existing example uses explicit content; edit it directly or choose a new id.')
+  }
+  const exampleDirectory = existing?.directory
+    ? normalizePath(existing.directory, 'Existing example directory')
+    : posix.join(examplesRoot, exampleId)
   const pluginLabel = plugin.label || humanize(plugin.id)
   const generatedFiles = plugin.adapter === 'css'
     ? [[join(target, exampleDirectory, 'index.html'), cssStarterHtml(pluginLabel)]]
@@ -806,17 +877,18 @@ async function addExampleToPlayground(options, target) {
           moduleRunner(options.output, options.outputField),
         ]]
 
-  const examples = Array.isArray(plugin.examples) ? plugin.examples : []
-  const existing = examples.find((candidate) => candidate?.id === exampleId)
   const metadata = {
     ...(existing && typeof existing === 'object' ? existing : {}),
     id: exampleId,
-    label: exampleLabel,
+    label: options.exampleLabel?.trim() || existing?.label || exampleLabel,
+    ...(!plugin.examplesRoot || (options.examplesRoot && examplesRoot !== plugin.examplesRoot) || existing?.directory ? { directory: exampleDirectory } : {}),
     ...(options.group?.trim() ? { group: options.group.trim() } : {}),
     ...(options.order !== undefined ? { order: options.order } : {}),
     ...(outputMetadata(options) ? { output: outputMetadata(options) } : {}),
   }
 
+  if (existing && options.examplesRoot && !existing.directory && plugin.examplesRoot && examplesRoot !== plugin.examplesRoot) throw new Error('Existing example already uses another directory; edit it directly or choose a new id.')
+  if (existing && options.outputExplicit && !options.force && existsSync(join(target, exampleDirectory, 'main.js'))) throw new Error('Changing output of an existing runner requires --force or a direct edit.')
   if (existing) Object.assign(existing, metadata)
   else examples.push(metadata)
   plugin.examples = examples
@@ -875,7 +947,7 @@ async function addExampleToPlayground(options, target) {
 
 
 async function syncPlaygroundPackageVersion(options, target) {
-  const manifestPath = resolveManifestPathForTarget(options, target)
+  const manifestPath = await resolveManifestPathForTarget(options, target)
   const fullManifestPath = join(target, manifestPath)
 
   if (!existsSync(fullManifestPath)) {
@@ -914,7 +986,7 @@ async function syncPlaygroundPackageVersion(options, target) {
   }
 
   if (!selected?.length) {
-    if (manifest.plugins.length === 1) {
+    if (manifest.plugins.length === 1 && !packageName) {
       selected = [manifest.plugins[0]]
     } else if (!packageName) {
       throw new Error('Unable to choose a plugin. Pass --plugin-id or provide package.json name.')
@@ -950,7 +1022,7 @@ async function syncPlaygroundPackageVersion(options, target) {
 }
 
 async function addRuntimeImport(options, target) {
-  const manifestPath = resolveManifestPathForTarget(options, target)
+  const manifestPath = await resolveManifestPathForTarget(options, target)
   const fullManifestPath = join(target, manifestPath)
   if (!existsSync(fullManifestPath)) {
     throw new Error(`Playground manifest not found: ${fullManifestPath}`)
@@ -1025,17 +1097,19 @@ async function main() {
   const description = options.description?.trim() || packageJson.description?.trim()
   const root = normalizePath(options.root, 'Content root')
   const roots = options.roots ? normalizeRoots(options.roots) : undefined
-  const entry = normalizePath(options.entry, 'Entry path')
+  const entryPath = normalizePath(options.entry, 'Entry path')
+  if (!/\.(md|markdown|mdown|mkdn|mkd)$/i.test(entryPath)) throw new Error('Entry path must name a Markdown file.')
+  const entry = options.entry.trim().startsWith('/') ? `/${entryPath}` : entryPath
   const source = options.source ? parseRepository(options.source, '--source') : undefined
   const projectUrl = options.projectUrl ? validateUrl(options.projectUrl, '--project-url') : undefined
   const theme = normalizeThemeId(options.theme)
   const projectFilesRoot = options.projectFilesRoot
     ? normalizePath(options.projectFilesRoot, 'Project-files root')
     : undefined
-  const manifest = resolveManifestPathForTarget(options, target)
-  const schemaBase = normalizeSchemaBase(options.schemaBase)
-  const rootSchema = `${schemaBase}/principia.schema.json`
-  const playgroundSchema = `${schemaBase}/playground.schema.json`
+  const manifest = await resolveManifestPathForTarget(options, target, true)
+  const schemaBase = options.schemaBase === undefined ? undefined : normalizeSchemaBase(options.schemaBase)
+  const rootSchema = schemaReference(PRIMARY_CONFIG_NAME, 'principia.schema.json', schemaBase)
+  const playgroundSchema = schemaReference(manifest, 'playground.schema.json', schemaBase)
   const versions = options.versions.map(parseVersion)
   if (versions.filter((version) => version.default).length > 1) {
     throw new Error('Only one --version may be marked as default.')
@@ -1136,6 +1210,16 @@ async function main() {
   const created = []
   const updated = []
   const skipped = []
+  const writesRoot = !hadConfig || options.force
+  const writesPlayground = Boolean(playgroundSetup) && (!existsSync(join(target, manifest)) || options.force)
+  const schemaFiles = [
+    ...(writesRoot ? ['principia.schema.json'] : []),
+    ...(writesPlayground ? ['playground.schema.json'] : []),
+  ]
+  const localSchemas = schemaBase === undefined
+    ? await prepareLocalSchemas(target, schemaFiles, writesPlayground ? manifest : undefined)
+    : []
+
   await writeRootConfig(
     configPath,
     config,
@@ -1148,7 +1232,14 @@ async function main() {
     skipped,
   )
 
-  if (playgroundSetup) {
+  for (const [path, contents] of localSchemas) {
+    await writeGeneratedFile(path, contents, false, created, skipped)
+  }
+
+  if (playgroundSetup && existsSync(join(target, manifest)) && !options.force) {
+    skipped.push(join(target, manifest))
+    console.log('Existing Playground preserved; use --add-example to extend it.')
+  } else if (playgroundSetup) {
     const { exampleDirectory, playgroundManifest, pluginLabel } = playgroundSetup
 
     await writeGeneratedFile(
@@ -1240,8 +1331,12 @@ async function main() {
           contents += documentationPlaygroundSnippet(playgroundAdapter)
         }
 
+        const primaryRoot = contentRoot === '.' ? '' : contentRoot
+        const isEntry = index === 0 && file === 'index.md'
+        const entryAtRoot = entry.startsWith('/') || !primaryRoot || entry.toLowerCase().startsWith(`${primaryRoot.toLowerCase()}/`)
+        const outputPath = isEntry ? (entryAtRoot ? join(target, entryPath) : join(directory, entryPath)) : join(directory, file)
         await writeGeneratedFile(
-          join(directory, file),
+          outputPath,
           contents,
           options.force,
           created,

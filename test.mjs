@@ -3,12 +3,13 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { spawnSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
 
 const root = await mkdtemp(join(tmpdir(), 'create-principia-'))
 const cli = new URL('./bin/create-principia.mjs', import.meta.url)
 
 function run(target, args = []) {
-  const result = spawnSync(process.execPath, [cli.pathname, target, ...args], {
+  const result = spawnSync(process.execPath, [fileURLToPath(cli), target, ...args], {
     encoding: 'utf8',
   })
   assert.equal(result.status, 0, result.stderr || result.stdout)
@@ -16,7 +17,7 @@ function run(target, args = []) {
 }
 
 function runFailure(target, args = []) {
-  const result = spawnSync(process.execPath, [cli.pathname, target, ...args], {
+  const result = spawnSync(process.execPath, [fileURLToPath(cli), target, ...args], {
     encoding: 'utf8',
   })
   assert.notEqual(result.status, 0, 'Expected the initializer to fail.')
@@ -32,7 +33,7 @@ try {
   const docsTarget = join(root, 'docs-only')
   run(docsTarget, ['--title', 'Docs Only'])
   const docsConfig = JSON.parse(await readFile(join(docsTarget, 'principia.config.json'), 'utf8'))
-  assert.equal(docsConfig.$schema, 'https://raw.githubusercontent.com/blcklab/principia/main/public/schemas/v0.22/principia.schema.json')
+  assert.equal(docsConfig.$schema, './.principia/schemas/v0.22/principia.schema.json')
   assert.equal(docsConfig.title, 'Docs Only')
   assert.deepEqual(docsConfig.appearance, { theme: 'principia' })
   assert.equal('pages' in docsConfig, false)
@@ -68,7 +69,7 @@ try {
   }))
   run(cssTarget, ['--playground', 'auto'])
   const cssManifest = JSON.parse(await readFile(join(cssTarget, '.principia/playground.json'), 'utf8'))
-  assert.equal(cssManifest.$schema, 'https://raw.githubusercontent.com/blcklab/principia/main/public/schemas/v0.22/playground.schema.json')
+  assert.equal(cssManifest.$schema, './schemas/v0.22/playground.schema.json')
   assert.equal(cssManifest.plugins[0].asset.path, 'dist/edencss.css')
   assert.equal(cssManifest.plugins[0].adapter, 'css')
   assert.equal(cssManifest.plugins[0].examplesRoot, '.principia/playground/edencss/examples')
@@ -197,7 +198,7 @@ try {
   }))
   run(domTarget, ['--playground', 'dom'])
   const domManifest = JSON.parse(await readFile(join(domTarget, '.principia/playground.json'), 'utf8'))
-  assert.equal(domManifest.$schema, 'https://raw.githubusercontent.com/blcklab/principia/main/public/schemas/v0.22/playground.schema.json')
+  assert.equal(domManifest.$schema, './schemas/v0.22/playground.schema.json')
   assert.equal(domManifest.plugins[0].adapter, 'dom')
   assert.equal(domManifest.plugins[0].asset.path, 'dist/index.js')
   assert.match(

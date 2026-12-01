@@ -1,5 +1,5 @@
 {
-  "$schema": "https://raw.githubusercontent.com/blcklab/principia/main/public/schemas/v0.22/principia.schema.json",
+  "$schema": "../schemas/v0.22/principia.schema.json",
   "title": "My Project",
   "description": "Complete Principia configuration example.",
   "source": {

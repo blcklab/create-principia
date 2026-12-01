@@ -31,7 +31,17 @@ jobs:
       - name: Validate package
         run: npm run check
 
-      - name: Publish package
+      - name: Verify version tag
+        run: node -e "if (process.env.GITHUB_REF_NAME !== 'v' + require('./package.json').version) process.exit(1)"
+
+      - name: Publish stable package
+        if: ${{ !contains(github.ref_name, '-') }}
         run: npm publish --access public
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+      - name: Publish prerelease
+        if: ${{ contains(github.ref_name, '-') }}
+        run: npm publish --access public --tag next
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

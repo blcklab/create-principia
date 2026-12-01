@@ -192,7 +192,7 @@ After updating the local package version, synchronize every Playground plugin th
 npm create @blcklab/principia@latest -- . --sync-package-version
 ```
 
-The command reads `package.json#name` and `package.json#version`, updates only matching `asset.version` fields in `.principia/playground.json`, and writes the manifest atomically.
+The command reads `package.json#name` and `package.json#version`, updates only matching `asset.version` fields in the configured Playground manifest (default `.principia/playground.json`), and writes the manifest atomically.
 
 Override the value explicitly when needed:
 
@@ -299,24 +299,23 @@ npm create @blcklab/principia@latest -- . \
   --playground auto \
   --examples-root examples/playground
 
-# Local schemas
+# Override the schema host
 npm create @blcklab/principia@latest -- . \
-  --schema-base http://localhost:5173/schemas/v0.17
+  --schema-base http://localhost:5173/schemas/v0.22
 
 # Full option list
 npx @blcklab/create-principia@latest --help
 ```
 
-## Hosted schemas
+## Configuration schemas
 
-Generated configuration uses:
+New configurations use the bundled Principia v0.22 JSON Schemas, copied into `.principia/schemas/v0.22/` as needed. Commit these files with your configuration. Editor validation does not require access to the Principia application repository. The Playground schema reference is relative to the manifest, including custom manifest paths.
 
-```text
-https://raw.githubusercontent.com/blcklab/principia/main/public/schemas/v0.22/principia.schema.json
-https://raw.githubusercontent.com/blcklab/principia/main/public/schemas/v0.22/playground.schema.json
-```
+To use a verified hosted schema endpoint instead, pass `--schema-base <url>`. The CLI does not fetch it or copy local schemas in that mode. Existing configurations and their `$schema` values are preserved unless you explicitly replace them with `--force`.
 
-`$schema` is only an editor hint. Principia performs runtime validation independently.
+To migrate an existing repository without replacing its configuration, copy the matching schema files from this package's `schemas/v0.22/` into `.principia/schemas/v0.22/` and edit only the `$schema` references. For example, use `./.principia/schemas/v0.22/principia.schema.json` in the root config and `./schemas/v0.22/playground.schema.json` in `.principia/playground.json`. Adjust relative paths for custom manifests. Do not overwrite conflicting schema files.
+
+`$schema` is an optional editor hint. Principia validates configuration independently at runtime.
 
 ## Safety
 
@@ -367,3 +366,7 @@ npm create @blcklab/principia@latest -- . \
 ```
 
 The generated manifest exposes the module through `imports.renderer`. CSS plugins are rejected and no framework-specific behavior is added.
+
+## Maintaining existing repositories
+
+See [Maintenance and compatibility](docs/maintenance.md) for custom manifest paths, repeated initialization, safe package version synchronization, and legacy Scriptoria repositories. The default schema contract remains Principia v0.22.
