@@ -5,8 +5,8 @@ import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
 
-const root = await mkdtemp(join(tmpdir(), 'principia-m81-'))
-const cli = fileURLToPath(new URL('./bin/create-principia.mjs', import.meta.url))
+const root = await mkdtemp(join(tmpdir(), 'principia-schemas-'))
+const cli = fileURLToPath(new URL('../bin/create-principia.mjs', import.meta.url))
 const schemaDir = '.principia/schemas/v0.22'
 const json = async path => JSON.parse(await readFile(path, 'utf8'))
 const run = (dir, args = [], fail = false) => {
@@ -24,7 +24,7 @@ const fixture = async name => {
 async function verifyReference(dir, file, schemaName) {
   const path = join(dir, file)
   const data = await json(path)
-  const expected = await readFile(new URL(`./schemas/v0.22/${schemaName}`, import.meta.url))
+  const expected = await readFile(new URL(`../schemas/v0.22/${schemaName}`, import.meta.url))
   const actual = resolve(dirname(path), data.$schema)
   assert.equal(actual, join(dir, schemaDir, schemaName))
   assert.deepEqual(await readFile(actual), expected)
@@ -76,9 +76,9 @@ try {
   assert.match(run(collision,['--playground','module','--manifest',`${schemaDir}/principia.schema.json`],true).stderr,/conflicts with a bundled schema/)
   await assert.rejects(readFile(join(collision,'principia.config.json')), {code:'ENOENT'})
   for (const name of ['basic','complete','multi-root']) {
-    const path=fileURLToPath(new URL(`./examples/${name}.json`,import.meta.url))
+    const path=fileURLToPath(new URL(`../examples/${name}.json`,import.meta.url))
     const config=await json(path)
-    assert.equal(resolve(dirname(path),config.$schema),fileURLToPath(new URL('./schemas/v0.22/principia.schema.json',import.meta.url)))
+    assert.equal(resolve(dirname(path),config.$schema),fileURLToPath(new URL('../schemas/v0.22/principia.schema.json',import.meta.url)))
   }
-  console.log('PASS M8.1 local schema references, custom paths, hosted overrides, legacy preservation, conflicts, and examples')
+  console.log('PASS local schema references, custom paths, hosted overrides, legacy preservation, conflicts, and examples')
 } finally { await rm(root,{recursive:true,force:true}) }

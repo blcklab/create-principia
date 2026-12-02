@@ -6,14 +6,14 @@ import { fileURLToPath } from 'node:url'
 // Run npm through its JS entry point rather than a platform-specific shell.
 const npm = process.env.npm_execpath
 assert.ok(npm, 'Run this check via npm run pack:check')
-const cwd = fileURLToPath(new URL('./', import.meta.url))
+const cwd = fileURLToPath(new URL('../', import.meta.url))
 const result = spawnSync(process.execPath, [npm, 'pack', '--dry-run', '--json', '--ignore-scripts'], {
   cwd, encoding: 'utf8',
 })
 if (result.error) throw result.error
 assert.equal(result.status, 0, result.stderr || result.stdout)
 const [pack] = JSON.parse(result.stdout)
-const manifest = JSON.parse(await readFile(new URL('./package.json', import.meta.url), 'utf8'))
+const manifest = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'))
 assert.equal(pack.name, '@blcklab/create-principia')
 assert.equal(pack.version, manifest.version)
 assert.deepEqual(manifest.bin, { 'create-principia': './bin/create-principia.mjs' })

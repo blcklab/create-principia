@@ -4,8 +4,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
-const root = await mkdtemp(join(tmpdir(), 'principia-m2-'))
-const cli = fileURLToPath(new URL('./bin/create-principia.mjs', import.meta.url))
+const root = await mkdtemp(join(tmpdir(), 'principia-compatibility-'))
+const cli = fileURLToPath(new URL('../bin/create-principia.mjs', import.meta.url))
 const read = (dir, path) => readFile(join(dir,path),'utf8')
 const json = async (dir,path) => JSON.parse(await read(dir,path))
 const run = (dir,args=[],fail=false) => {

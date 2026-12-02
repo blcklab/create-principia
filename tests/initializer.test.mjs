@@ -6,7 +6,7 @@ import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 
 const root = await mkdtemp(join(tmpdir(), 'create-principia-'))
-const cli = new URL('./bin/create-principia.mjs', import.meta.url)
+const cli = new URL('../bin/create-principia.mjs', import.meta.url)
 
 function run(target, args = []) {
   const result = spawnSync(process.execPath, [fileURLToPath(cli), target, ...args], {

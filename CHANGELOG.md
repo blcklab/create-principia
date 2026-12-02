@@ -1,28 +1,13 @@
 # Changelog
 
-## 0.19.0-rc.5
+## 0.19.0
 
-- Add the Principia emblem and package badges to the README.
-- Keep the emblem in repository documentation and out of the npm package.
+- Bundle Principia v0.22 schemas with local editor references. Custom hosted schemas remain supported.
+- Support custom documentation entry paths, custom Playground manifests, and maintenance commands while preserving existing configurations.
+- Protect existing schema files and reject invalid paths before writing files.
+- Keep legacy configuration recognition for existing projects.
+- Simplify the README, add the Principia emblem and badges, and organize user guides by topic.
+- Keep npm distribution limited to the CLI, schemas, starter documentation and essential metadata.
+- Organize regression tests by responsibility and retain the package allowlist check.
 
-## 0.19.0-rc.4
-
-- Shorten the README and organize usage into six focused guides.
-- Clarify setup, configuration, playground examples and maintenance.
-- Simplify starter documentation without changing generator behavior.
-- Preserve the npm package allowlist and existing schema contracts.
-
-## 0.19.0-rc.3
-
-- Ship only the executable, starter templates, schemas and essential package metadata.
-- Keep repository guides and examples out of the npm tarball.
-- Move publishing instructions into private engineering notes.
-- Enforce the package file allowlist with an automated check.
-- Preserve existing configuration compatibility.
-
-## 0.19.0-rc.2
-
-- Bundle the exact Principia v0.22 schemas and generate portable local references.
-- Preserve custom hosted schema overrides and existing configurations.
-- Check schema collisions and protect existing schema files.
-- Synchronize examples and publishing guidance.
+The initializer remains dependency-free.
