@@ -1,6 +1,6 @@
 {
   "name": "@blcklab/create-principia",
-  "version": "0.19.0-rc.4",
+  "version": "0.19.0-rc.5",
   "description": "Zero-dependency initializer for Principia documentation and convention-based modular playgrounds.",
   "type": "module",
   "bin": {

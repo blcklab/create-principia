@@ -1,4 +1,15 @@
+<p align="left">
+  <img src="https://raw.githubusercontent.com/blcklab/create-principia/HEAD/docs/principia.webp" alt="Principia emblem" width="96" />
+</p>
+
 # Create Principia
+
+<p align="left">
+  <img src="https://img.shields.io/npm/v/@blcklab/create-principia?style=flat-square" alt="npm version" />
+  <img src="https://img.shields.io/npm/dm/@blcklab/create-principia?style=flat-square" alt="downloads" />
+  <img src="https://github.com/blcklab/create-principia/actions/workflows/test.yml/badge.svg?style=flat-square" alt="tests" />
+  <img src="https://img.shields.io/github/license/blcklab/create-principia?style=flat-square&amp;v=2" alt="license" />
+</p>
 
 Set up documentation and interactive playgrounds for your project with Principia.
 

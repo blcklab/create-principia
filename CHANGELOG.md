@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.19.0-rc.5
+
+- Add the Principia emblem and package badges to the README.
+- Keep the emblem in repository documentation and out of the npm package.
+
 ## 0.19.0-rc.4
 
 - Shorten the README and organize usage into six focused guides.
