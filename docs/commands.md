@@ -25,11 +25,24 @@ Most examples use `npm create @blcklab/principia@latest -- .` followed by the op
 | `--project-files-root`, `--no-project-files` | Change or hide project-file tabs |
 | `--schema-base` | Use a hosted schema base URL |
 
+## Repository Overview
+
+| Option | Purpose |
+| --- | --- |
+| `--landing` | Enable `minimal`, `cinematic`, `terminal` or `showcase` |
+| `--landing-default` | Open Overview by default |
+| `--landing-title`, `--landing-description` | Hero copy |
+| `--landing-logo` | Safe repository-relative raster image |
+| `--landing-install` | Copyable install command |
+
+Requires Principia 0.23.3+. These options use the bundled v0.23.3 schema, not `--schema-base`.
+
 ## Playground
 
 | Option | Purpose |
 | --- | --- |
 | `--playground` | `none`, `auto`, `css`, `module` or `dom` |
+| `--local-audio` | Generate a visitor-approved local file audio example with `--playground dom` or `--add-example` (Principia 0.23.2+) |
 | `--package`, `--package-version` | Set the npm package and exact version or `latest` |
 | `--asset-path` | Published CSS or browser ESM file |
 | `--plugin-id`, `--plugin-label` | Set or select the plugin |

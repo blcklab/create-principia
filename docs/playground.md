@@ -83,3 +83,25 @@ Add the `playground` marker to a supported HTML, CSS or JavaScript fence in your
 Principia displays **Try in Playground** for supported snippets. New CSS and module starter documentation includes a runnable snippet; existing Markdown is not rewritten.
 
 See [Examples](examples.md) for more commands and [Maintenance](maintenance.md) for version synchronization.
+
+## Local audio
+
+Principia 0.23.2 and later support visitor-approved local audio in DOM examples.
+
+For a new DOM Playground:
+
+```bash
+npm create @blcklab/principia@latest -- . --playground dom --local-audio
+```
+
+For an existing DOM plugin:
+
+```bash
+npm create @blcklab/principia@latest -- . --add-example local-music --local-audio
+```
+
+Use `--plugin-id` when selecting a particular plugin. The initializer sets `localAudio: true` and `autoRun: false`, installs the v0.23 Playground schema, and creates an HTML file picker, CSS and a native audio runner. It is a working browser-native starter, not a package-specific player integration. Replace the native audio element with your library's API as needed. The package must still expose a browser-compatible ESM entry and be accessible through the host's asset resolver.
+
+Enable local audio in Principia, run the example and choose a file. The starter accepts one file up to 100 MiB, creates a temporary blob URL, and revokes it on replacement, clearing or disposal. It does not upload music, autoplay or enable remote streaming. Browser codec support varies. Only select files you trust the example and its imported code to read. Principia's sandbox is not a guarantee of file confidentiality against untrusted code.
+
+Existing Playgrounds are not replaced automatically. Use a new example ID to avoid overwriting a runner. Ordinary examples retain their existing media policy.

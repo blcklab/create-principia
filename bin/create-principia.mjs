@@ -8,7 +8,9 @@ import { fileURLToPath } from 'node:url'
 const packageRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const templateRoot = join(packageRoot, 'template')
 const SCHEMA_VERSION = 'v0.22'
-const LOCAL_SCHEMA_BASE = `.principia/schemas/${SCHEMA_VERSION}`
+const LANDING_SCHEMA_VERSION = 'v0.23.3'
+const AUDIO_SCHEMA_VERSION = 'v0.23'
+const LANDING_LAYOUTS = ['minimal', 'cinematic', 'terminal', 'showcase']
 const DEFAULT_MANIFEST_PATH = '.principia/playground.json'
 const LEGACY_MANIFEST_PATH = '.scriptoria/playground.json'
 const PRIMARY_CONFIG_NAME = 'principia.config.json'
@@ -69,7 +71,16 @@ Documentation:
   --no-project-files             Hide repository project-file tabs
   --schema-base <url>            Hosted schema base URL (default: bundled local v0.22 schemas)
 
+Landing page (Principia 0.23.3+):
+  --landing <layout>             Enable Overview: minimal, cinematic, terminal, showcase
+  --landing-default              Open Overview instead of documentation
+  --landing-title <text>         Hero headline (default: project title)
+  --landing-description <text>   Hero description
+  --landing-logo <path>          Repository-relative PNG, WebP, JPEG, AVIF or GIF
+  --landing-install <command>    Copyable install command (never executed)
+
 Playground:
+  --local-audio                  Scaffold a DOM local-file audio example (0.23.2+)
   --playground <none|auto|css|module|dom> Generate a modular playground
   --package <npm-name>           Playground npm package (detected locally)
   --package-version <version>    Exact npm version or latest (detected locally)
@@ -102,6 +113,9 @@ Examples:
   npm create @blcklab/principia@latest -- . --playground auto
   npm create @blcklab/principia@latest -- . --playground module
   npm create @blcklab/principia@latest -- . --playground dom
+  npm create @blcklab/principia@latest -- . --landing cinematic --landing-default
+  npm create @blcklab/principia@latest -- . --playground dom --local-audio
+  npm create @blcklab/principia@latest -- . --add-example local-music --local-audio
   npm create @blcklab/principia@latest -- . --playground module --output html --output-field html
   npm create @blcklab/principia@latest -- . --add-example buttons --group Components
   npm create @blcklab/principia@latest -- . --add-import renderer --import-package @blcklab/renderer --import-version 1.2.0 --import-path dist/index.js
@@ -136,6 +150,13 @@ function parseArguments(args) {
     projectFilesRoot: undefined,
     projectFilesEnabled: true,
     schemaBase: undefined,
+    landing: undefined,
+    landingDefault: false,
+    landingTitle: undefined,
+    landingDescription: undefined,
+    landingLogo: undefined,
+    landingInstall: undefined,
+    localAudio: false,
     playground: 'none',
     packageName: undefined,
     packageVersion: undefined,
@@ -165,6 +186,7 @@ function parseArguments(args) {
   }
 
   const values = new Set([
+    '--landing', '--landing-title', '--landing-description', '--landing-logo', '--landing-install',
     '--title', '--description', '--root', '--roots', '--entry', '--ref',
     '--source', '--project', '--project-url', '--theme', '--logo', '--favicon', '--version',
     '--project-files-root', '--schema-base', '--playground', '--package', '--package-version',
@@ -181,6 +203,8 @@ function parseArguments(args) {
       printHelp()
       process.exit(0)
     }
+    if (argument === '--landing-default') { options.landingDefault = true; continue }
+    if (argument === '--local-audio') { options.localAudio = true; continue }
     if (argument === '--force') { options.force = true; continue }
     if (argument === '--list-themes') { options.listThemes = true; continue }
     if (argument === '--config-only') { options.configOnly = true; continue }
@@ -194,6 +218,11 @@ function parseArguments(args) {
       if (!value || value.startsWith('--')) throw new Error(`${argument} requires a value.`)
       index += 1
 
+      if (argument === '--landing') options.landing = value
+      if (argument === '--landing-title') options.landingTitle = value
+      if (argument === '--landing-description') options.landingDescription = value
+      if (argument === '--landing-logo') options.landingLogo = value
+      if (argument === '--landing-install') options.landingInstall = value
       if (argument === '--title') options.title = value
       if (argument === '--description') options.description = value
       if (argument === '--root') { options.root = value; options.rootExplicit = true }
@@ -283,6 +312,11 @@ function parseArguments(args) {
     options.order = order
   }
 
+  if (options.landing && !LANDING_LAYOUTS.includes(options.landing)) throw new Error('--landing must be minimal, cinematic, terminal, or showcase.')
+  if (!options.landing && (options.landingDefault || options.landingTitle || options.landingDescription || options.landingLogo || options.landingInstall)) throw new Error('Landing options require --landing.')
+  if (options.landing && (options.addExample || options.addImport || options.syncPackageVersion)) throw new Error('Use --landing separately from maintenance commands.')
+  if (options.localAudio && (!options.addExample && options.playground !== 'dom' || options.addImport || options.syncPackageVersion)) throw new Error('--local-audio requires --playground dom or --add-example for a DOM plugin.')
+  if ((options.landing || options.localAudio) && options.schemaBase !== undefined) throw new Error('Landing and local audio require their bundled versioned schemas; omit --schema-base.')
   return options
 }
 
@@ -347,16 +381,17 @@ function normalizeSchemaBase(value) {
 }
 
 // A relative editor reference is resolved from the JSON file, not the working directory.
-function schemaReference(configFile, file, hostedBase) {
+function schemaReference(configFile, file, hostedBase, version = SCHEMA_VERSION) {
   if (hostedBase !== undefined) return `${hostedBase}/${file}`
-  const relative = posix.relative(posix.dirname(configFile), `${LOCAL_SCHEMA_BASE}/${file}`)
+  const relative = posix.relative(posix.dirname(configFile), `.principia/schemas/${version}/${file}`)
   return relative.startsWith('../') ? relative : `./${relative}`
 }
 
 async function prepareLocalSchemas(target, files, generatedManifest) {
   const planned = []
-  for (const file of files) {
-    const relative = `${LOCAL_SCHEMA_BASE}/${file}`
+  for (const item of files) {
+    const [file, version] = Array.isArray(item) ? item : [item, SCHEMA_VERSION]
+    const relative = `.principia/schemas/${version}/${file}`
     // Use case-insensitive comparisons for portability to Windows.
     const schemaPath = relative.toLowerCase()
     const manifestPath = generatedManifest?.toLowerCase()
@@ -364,7 +399,7 @@ async function prepareLocalSchemas(target, files, generatedManifest) {
       throw new Error('Playground manifest conflicts with a bundled schema path. Choose another manifest path.')
     }
     const path = join(target, relative)
-    const contents = await readFile(join(packageRoot, 'schemas', SCHEMA_VERSION, file), 'utf8')
+    const contents = await readFile(join(packageRoot, 'schemas', version, file), 'utf8')
     // Never replace user-owned schema files, even under --force. Compare parsed
     // documents to tolerate editor formatting and Git line-ending conversion.
     let existing
@@ -379,6 +414,28 @@ async function prepareLocalSchemas(target, files, generatedManifest) {
     planned.push([path, contents])
   }
   return planned
+}
+
+function landingText(value, label, max) {
+  const text = value.trim()
+  if (!text || text.length > max) throw new Error(`${label} requires 1–${max} characters.`)
+  return text
+}
+
+function landingConfig(options, title, description, packageName, hasPlayground) {
+  if (!options.landing) return undefined
+  const logo = options.landingLogo?.trim()
+  if (logo !== undefined && (logo.length > 240 || !/^(?:[A-Za-z0-9_][A-Za-z0-9_.-]*\/)*[A-Za-z0-9_][A-Za-z0-9_.-]*\.(?:png|webp|jpe?g|avif|gif)$/i.test(logo))) throw new Error('--landing-logo must be a safe repository-relative raster image path.')
+  return {
+    enabled: true, default: options.landingDefault, layout: options.landing,
+    hero: {
+      title: landingText(options.landingTitle ?? title, '--landing-title', 120),
+      ...(options.landingDescription !== undefined || description ? { description: landingText(options.landingDescription ?? description, '--landing-description', 500) } : {}),
+      ...(logo ? { logo } : {}),
+      ...(options.landingInstall !== undefined || packageName ? { install: landingText(options.landingInstall ?? `npm install ${packageName}`, '--landing-install', 240) } : {}),
+    },
+    actions: [{label: 'Documentation', target: 'docs'}, ...(hasPlayground ? [{label: 'Try Playground', target: 'playground'}] : [])],
+  }
 }
 
 function humanize(value) {
@@ -617,6 +674,84 @@ function domRunner() {
 `
 }
 
+function audioStarterHtml() {
+  return `<main class="audio-demo">
+  <h1>Import local music</h1>
+  <p>Select one audio file you trust this example and its imported packages to read. Maximum 100 MiB. No upload or autoplay.</p>
+  <label for="principia-audio-file">Choose music</label>
+  <input id="principia-audio-file" type="file">
+  <button id="principia-audio-clear" type="button">Clear</button>
+  <div id="principia-audio-player"></div>
+  <p id="principia-audio-status" aria-live="polite">No file selected.</p>
+</main>
+`
+}
+
+function audioStarterStyles() {
+  return `body { margin: 0; padding: 24px; font: 15px system-ui, sans-serif; background: #151518; color: #eee; }
+.audio-demo { max-width: 520px; margin: auto; display: grid; gap: 14px; }
+.audio-demo h1, .audio-demo p { margin: 0; }
+.audio-demo input, .audio-demo audio { width: 100%; min-width: 0; }
+.audio-demo button { padding: 10px; border-radius: 8px; cursor: pointer; }
+`
+}
+
+function audioRunner() {
+  return `export function run({ module }) {
+  const picker = document.querySelector('#principia-audio-file')
+  const clear = document.querySelector('#principia-audio-clear')
+  const host = document.querySelector('#principia-audio-player')
+  const status = document.querySelector('#principia-audio-status')
+  if (!picker || !clear || !host || !status) throw new Error('Audio controls are missing.')
+  const audio = document.createElement('audio')
+  audio.controls = true
+  audio.preload = 'metadata'
+  picker.accept = 'audio/*,.mp3,.wav,.ogg,.flac,.m4a,.aac,.opus'
+  host.append(audio)
+  let url
+  function release() {
+    audio.pause()
+    audio.removeAttribute('src')
+    audio.load()
+    if (url) URL.revokeObjectURL(url)
+    url = undefined
+  }
+  function reset() {
+    release()
+    picker.value = ''
+    status.textContent = 'No file selected.'
+  }
+  function choose() {
+    const file = picker.files?.[0]
+    if (!file) return
+    release()
+    if (file.size > 100 * 1024 * 1024 || !file.size ||
+      !(file.type.startsWith('audio/') || (!file.type && /\\.(mp3|wav|ogg|flac|m4a|aac|opus)$/i.test(file.name)))) {
+      picker.value = ''
+      status.textContent = 'Select a supported audio file up to 100 MiB.'
+      return
+    }
+    url = URL.createObjectURL(file)
+    audio.src = url
+    status.textContent = file.name
+  }
+  function failed() { if (url) status.textContent = 'This browser could not decode the selected audio.' }
+  picker.addEventListener('change', choose)
+  clear.addEventListener('click', reset)
+  audio.addEventListener('error', failed)
+  // Replace the native audio player with your package's public API here.
+  console.info('Available package exports:', Object.keys(module).sort())
+  return () => {
+    picker.removeEventListener('change', choose)
+    clear.removeEventListener('click', reset)
+    audio.removeEventListener('error', failed)
+    release()
+    audio.remove()
+  }
+}
+`
+}
+
 function moduleRunner(output = 'json', outputField) {
   if (output === 'html') {
     const field = JSON.stringify(outputField || 'html')
@@ -749,6 +884,7 @@ async function writeRootConfig(
   manifest,
   theme,
   themeExplicit,
+  options,
   force,
   created,
   updated,
@@ -797,6 +933,24 @@ async function writeRootConfig(
     }
   }
 
+  if (options.landing) {
+    const current = existing.landing
+    if (current !== undefined && (!current || typeof current !== 'object' || Array.isArray(current))) throw new Error('Existing landing must be an object.')
+    if (current?.hero !== undefined && (!current.hero || typeof current.hero !== 'object' || Array.isArray(current.hero))) throw new Error('Existing landing hero must be an object.')
+    const next = config.landing
+    existing.landing = {
+      ...next, ...current, enabled: true, layout: next.layout,
+      default: options.landingDefault || current?.default === true,
+      hero: { ...next.hero, ...current?.hero,
+        ...(options.landingTitle !== undefined ? {title: next.hero.title} : {}),
+        ...(options.landingDescription !== undefined ? {description: next.hero.description} : {}),
+        ...(options.landingLogo !== undefined ? {logo: next.hero.logo} : {}),
+        ...(options.landingInstall !== undefined ? {install: next.hero.install} : {}),
+      },
+    }
+    existing.$schema = config.$schema
+    changed = true
+  }
   if (!changed) {
     skipped.push(path)
     return
@@ -849,6 +1003,7 @@ async function addExampleToPlayground(options, target) {
     throw new Error('--output is supported only for module Playground examples.')
   }
 
+  if (options.localAudio && plugin.adapter !== 'dom') throw new Error('--local-audio requires a DOM plugin.')
   const exampleId = normalizeExampleId(options.addExample)
   const exampleLabel = options.exampleLabel?.trim() || humanize(exampleId)
   const examplesRoot = normalizePath(
@@ -863,14 +1018,16 @@ async function addExampleToPlayground(options, target) {
   const exampleDirectory = existing?.directory
     ? normalizePath(existing.directory, 'Existing example directory')
     : posix.join(examplesRoot, exampleId)
+  if (options.localAudio && existing && !existing.localAudio && !options.force) throw new Error('Choose a new example id or explicitly use --force to replace an existing runner.')
+  const audio = options.localAudio || existing?.localAudio === true
   const pluginLabel = plugin.label || humanize(plugin.id)
   const generatedFiles = plugin.adapter === 'css'
     ? [[join(target, exampleDirectory, 'index.html'), cssStarterHtml(pluginLabel)]]
     : plugin.adapter === 'dom'
       ? [
-          [join(target, exampleDirectory, 'index.html'), domStarterHtml(pluginLabel)],
-          [join(target, exampleDirectory, 'style.css'), domStarterStyles()],
-          [join(target, exampleDirectory, 'main.js'), domRunner()],
+          [join(target, exampleDirectory, 'index.html'), audio ? audioStarterHtml() : domStarterHtml(pluginLabel)],
+          [join(target, exampleDirectory, 'style.css'), audio ? audioStarterStyles() : domStarterStyles()],
+          [join(target, exampleDirectory, 'main.js'), audio ? audioRunner() : domRunner()],
         ]
       : [[
           join(target, exampleDirectory, 'main.js'),
@@ -880,6 +1037,7 @@ async function addExampleToPlayground(options, target) {
   const metadata = {
     ...(existing && typeof existing === 'object' ? existing : {}),
     id: exampleId,
+    ...(options.localAudio ? {localAudio: true, autoRun: false} : {}),
     label: options.exampleLabel?.trim() || existing?.label || exampleLabel,
     ...(!plugin.examplesRoot || (options.examplesRoot && examplesRoot !== plugin.examplesRoot) || existing?.directory ? { directory: exampleDirectory } : {}),
     ...(options.group?.trim() ? { group: options.group.trim() } : {}),
@@ -892,6 +1050,11 @@ async function addExampleToPlayground(options, target) {
   if (existing) Object.assign(existing, metadata)
   else examples.push(metadata)
   plugin.examples = examples
+  const localSchemas = options.localAudio ? await prepareLocalSchemas(target, [['playground.schema.json', AUDIO_SCHEMA_VERSION]], manifestPath) : []
+  if (options.localAudio) {
+    manifest.$schema = schemaReference(manifestPath, 'playground.schema.json', undefined, AUDIO_SCHEMA_VERSION)
+    if (!existing && !options.force && generatedFiles.some(([file]) => existsSync(file))) throw new Error('Local audio example files already exist; choose another example id.')
+  }
 
   const created = []
   const updated = []
@@ -899,7 +1062,7 @@ async function addExampleToPlayground(options, target) {
   const backups = []
 
   try {
-    for (const [filePath, contents] of generatedFiles) {
+    for (const [filePath, contents] of [...localSchemas, ...generatedFiles]) {
       const exists = existsSync(filePath)
       if (exists && !options.force) {
         skipped.push(filePath)
@@ -1108,8 +1271,8 @@ async function main() {
     : undefined
   const manifest = await resolveManifestPathForTarget(options, target, true)
   const schemaBase = options.schemaBase === undefined ? undefined : normalizeSchemaBase(options.schemaBase)
-  const rootSchema = schemaReference(PRIMARY_CONFIG_NAME, 'principia.schema.json', schemaBase)
-  const playgroundSchema = schemaReference(manifest, 'playground.schema.json', schemaBase)
+  const rootSchema = schemaReference(PRIMARY_CONFIG_NAME, 'principia.schema.json', schemaBase, options.landing ? LANDING_SCHEMA_VERSION : SCHEMA_VERSION)
+  const playgroundSchema = schemaReference(manifest, 'playground.schema.json', schemaBase, options.localAudio ? AUDIO_SCHEMA_VERSION : SCHEMA_VERSION)
   const versions = options.versions.map(parseVersion)
   if (versions.filter((version) => version.default).length > 1) {
     throw new Error('Only one --version may be marked as default.')
@@ -1124,6 +1287,7 @@ async function main() {
   }
   const configPath = resolveConfigPath(target)
   const hadConfig = existsSync(configPath)
+  if (options.localAudio && existsSync(join(target, manifest)) && !options.force) throw new Error('Existing Playground preserved. Use --add-example local-music --local-audio instead.')
   const playgroundSetup = hasPlayground
     ? (() => {
         const packageName = options.packageName?.trim() || packageJson.name?.trim()
@@ -1164,7 +1328,8 @@ async function main() {
               defaultExample: exampleId,
               examples: [{
                 id: exampleId,
-                label: 'Starter',
+                label: options.localAudio ? 'Import local music' : 'Starter',
+                ...(options.localAudio ? {localAudio: true, autoRun: false} : {}),
                 ...(outputMetadata(options) ? { output: outputMetadata(options) } : {}),
               }],
             },
@@ -1175,8 +1340,11 @@ async function main() {
       })()
     : undefined
 
+  const existingConfig = hadConfig && !options.force && options.landing ? JSON.parse(await readFile(configPath, 'utf8')) : undefined
+  const landing = landingConfig(options, existingConfig?.title || title, existingConfig?.description || description, packageJson.private ? undefined : options.packageName || packageJson.name, hasPlayground || Boolean(existingConfig?.playground?.manifest))
   const config = {
     $schema: rootSchema,
+    ...(landing ? {landing} : {}),
     title,
     ...(description ? { description } : {}),
     appearance: { theme },
@@ -1210,14 +1378,15 @@ async function main() {
   const created = []
   const updated = []
   const skipped = []
-  const writesRoot = !hadConfig || options.force
+  const writesRoot = !hadConfig || options.force || Boolean(options.landing)
   const writesPlayground = Boolean(playgroundSetup) && (!existsSync(join(target, manifest)) || options.force)
+  if (options.localAudio && !options.force && ['index.html','style.css','main.js'].some(file => existsSync(join(target, playgroundSetup.exampleDirectory, file)))) throw new Error('Local audio starter files already exist; choose a different examples root.')
   const schemaFiles = [
-    ...(writesRoot ? ['principia.schema.json'] : []),
-    ...(writesPlayground ? ['playground.schema.json'] : []),
+    ...(writesRoot ? [['principia.schema.json', options.landing ? LANDING_SCHEMA_VERSION : SCHEMA_VERSION]] : []),
+    ...(writesPlayground ? [['playground.schema.json', options.localAudio ? AUDIO_SCHEMA_VERSION : SCHEMA_VERSION]] : []),
   ]
   const localSchemas = schemaBase === undefined
-    ? await prepareLocalSchemas(target, schemaFiles, writesPlayground ? manifest : undefined)
+    ? await prepareLocalSchemas(target, schemaFiles, writesPlayground || options.landing ? manifest : undefined)
     : []
 
   await writeRootConfig(
@@ -1226,6 +1395,7 @@ async function main() {
     hasPlayground ? manifest : undefined,
     theme,
     options.themeExplicit,
+    options,
     options.force,
     created,
     updated,
@@ -1269,21 +1439,21 @@ async function main() {
     } else if (playgroundAdapter === 'dom') {
       await writeGeneratedFile(
         join(target, exampleDirectory, 'index.html'),
-        domStarterHtml(pluginLabel),
+        options.localAudio ? audioStarterHtml() : domStarterHtml(pluginLabel),
         options.force,
         created,
         skipped,
       )
       await writeGeneratedFile(
         join(target, exampleDirectory, 'style.css'),
-        domStarterStyles(),
+        options.localAudio ? audioStarterStyles() : domStarterStyles(),
         options.force,
         created,
         skipped,
       )
       await writeGeneratedFile(
         join(target, exampleDirectory, 'main.js'),
-        domRunner(),
+        options.localAudio ? audioRunner() : domRunner(),
         options.force,
         created,
         skipped,

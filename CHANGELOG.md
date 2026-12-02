@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.20.0
+
+- Add opt-in repository Overview generation with four landing layouts and hero customization.
+- Scaffold local audio DOM examples for new or existing Playgrounds.
+- Bundle host v0.23.3 configuration and v0.23 Playground schemas without changing v0.22 defaults.
+- Preserve existing configurations, examples and zero runtime dependencies.
+
+
 ## 0.19.0
 
 - Bundle Principia v0.22 schemas with local editor references. Custom hosted schemas remain supported.

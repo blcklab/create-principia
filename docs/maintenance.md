@@ -44,3 +44,5 @@ Copy the matching schema files from the installed package's `schemas/v0.22/` int
 Adjust the relative path for a custom manifest location. Do not replace a different schema file without checking it. Existing references do not have to be migrated for runtime validation to work.
 
 See [Configuration](configuration.md) for hosted schema overrides.
+
+For Overview or local audio, use the respective opt-in CLI commands. They install the newer schema only for the affected configuration. Existing v0.22 schema files are retained.

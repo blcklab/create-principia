@@ -21,6 +21,7 @@ const expected = [
   'CHANGELOG.md', 'LICENSE', 'README.md', 'package.json',
   'bin/create-principia.mjs',
   'schemas/v0.22/playground.schema.json', 'schemas/v0.22/principia.schema.json',
+  'schemas/v0.23/playground.schema.json', 'schemas/v0.23.3/principia.schema.json',
   'template/docs/customization.md', 'template/docs/getting-started.md', 'template/docs/index.md',
 ].sort()
 assert.deepEqual(pack.files.map(file => file.path).sort(), expected,

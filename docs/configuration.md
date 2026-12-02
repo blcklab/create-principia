@@ -63,3 +63,21 @@ If you already host compatible schemas, use `--schema-base` with their base URL.
 `$schema` is an optional editor hint, not a requirement for Principia's runtime validation. See [Maintenance](maintenance.md) for migrating older references safely.
 
 For manual configuration examples, see [Examples](examples.md). For every CLI option, see [Commands](commands.md).
+
+## Optional repository landing page
+
+With Principia 0.23.3 or newer, add an Overview to your repository:
+
+```bash
+npm create @blcklab/principia@latest -- . --landing minimal
+```
+
+Choose `minimal`, `cinematic`, `terminal` or `showcase`. Add `--landing-default` to make Overview the initial page instead of Docs. Supply `--landing-title`, `--landing-description`, `--landing-logo` or `--landing-install` to customize the hero. The logo must be a repository-relative raster image path; the install command is displayed, never executed.
+
+```bash
+npm create @blcklab/principia@latest -- . --landing cinematic --landing-default --landing-title "Explore the source."
+```
+
+The initializer adds the `landing` object and its v0.23.3 schema. On an existing configuration it preserves other settings, custom features and actions, and existing hero values unless you explicitly provide replacements. It also preserves an existing default Overview when changing layouts. Edit `landing.default` or `landing.enabled` directly to turn either off. Add up to six feature items in the JSON file; see the bundled schema for supported icons.
+
+Legacy commands still use v0.22. New landing and audio options use the bundled versioned schemas rather than `--schema-base`; the two new schemas are published by the host in different directories.

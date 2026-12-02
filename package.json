@@ -1,6 +1,6 @@
 {
   "name": "@blcklab/create-principia",
-  "version": "0.19.0",
+  "version": "0.20.0",
   "description": "Zero-dependency initializer for Principia documentation and convention-based modular playgrounds.",
   "type": "module",
   "bin": {
@@ -15,7 +15,7 @@
     "CHANGELOG.md"
   ],
   "scripts": {
-    "test": "node --test tests/initializer.test.mjs tests/compatibility.test.mjs tests/schemas.test.mjs",
+    "test": "node --test tests/initializer.test.mjs tests/compatibility.test.mjs tests/schemas.test.mjs tests/landing-audio.test.mjs",
     "pack:check": "node --test tests/package.test.mjs",
     "check": "npm test && npm run pack:check"
   },

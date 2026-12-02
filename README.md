@@ -27,6 +27,14 @@ To include a Playground for your CSS or browser JavaScript package:
 npm create @blcklab/principia@latest -- . --playground auto
 ```
 
+To add an optional repository Overview (Principia 0.23.3+):
+
+```bash
+npm create @blcklab/principia@latest -- . --landing minimal --landing-default
+```
+
+For local music examples, use `--playground dom --local-audio` (Principia 0.23.2+).
+
 Review the generated files, commit and push them to your public GitHub repository, then open the repository in Principia.
 
 Existing documentation is preserved by default. No dependencies are added to your project.
@@ -36,7 +44,8 @@ These commands use the stable npm release. To try a published release candidate,
 ## What you can do
 
 - Create documentation or use your existing Markdown files.
-- Add CSS, JavaScript and interactive DOM examples.
+- Add CSS, JavaScript and interactive DOM examples, including local audio.
+- Choose from four optional landing layouts.
 - Customize navigation, themes and documentation versions.
 - Keep Playground examples in sync with package releases.
 
